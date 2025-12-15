@@ -1,44 +1,41 @@
-import os                                         # робота з файлами
-import logging                                    # логування
-from functools import wraps                       # декоратор  
+import os
+import logging
+from functools import wraps
 
 
-# винятки
 class FileNotFound(Exception):
-    """Файл не знайдено"""
+    """File not found"""
     def __init__(self, filepath):
-        super().__init__(f"Файл не існує: {filepath}")
+        super().__init__(f"File does not exist: {filepath}")
 
 
 class FileCorrupted(Exception):
-    """Файл пошкоджений або недоступний"""
+    """File is corrupted or unavailable"""
     def __init__(self, filepath, reason=""):
-        msg = f"Файл пошкоджено: {filepath}"
+        msg = f"File is corrupted: {filepath}"
         if reason:
             msg += f" ({reason})"
         super().__init__(msg)
 
-# декоратори
+
 def logged(exception_type=Exception, mode="console"):
     """
-    Параметризований декоратор для логування
-    exception_type - тип винятку для логування
+    Parameterized decorator for logging
+    exception_type - type of exception to log
     mode - console/file/yaml
     """
-    
+
     if mode not in ("console", "file", "yaml"):
-        raise ValueError("Режим повинен бути 'console', 'file' або 'yaml'")
+        raise ValueError("Mode must be 'console', 'file', or 'yaml'")
 
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            # Створення окремого logger для кожного рівня
             logger = logging.getLogger(f"FileLogger_{mode}")
             logger.setLevel(logging.INFO)
 
-            logger.handlers.clear()  # Очищення старих хендлерів щоб не було дублювання
-           
-            if mode == "console":                         # перевірка
+            logger.handlers.clear()  
+            if mode == "console":  
                 handler = logging.StreamHandler()
                 log_file = None
             elif mode == "file":
@@ -53,27 +50,26 @@ def logged(exception_type=Exception, mode="console"):
             logger.addHandler(handler)
 
             try:
-                logger.info(f"Виконання методу '{func.__name__}'")
+                logger.info(f"Executing method '{func.__name__}'")
                 result = func(*args, **kwargs)
-                logger.info(f"Метод '{func.__name__}' завершено успішно")
+                logger.info(f"Method '{func.__name__}' completed successfully")
                 return result
 
             except exception_type as e:
-                logger.error(f"Помилка ({exception_type.__name__}): {str(e)}")
+                logger.error(f"Error ({exception_type.__name__}): {str(e)}")
                 raise
 
             except Exception as e:
-                logger.error(f"Несподівана помилка: {type(e).__name__}: {str(e)}")
+                logger.error(f"Unexpected error: {type(e).__name__}: {str(e)}")
                 raise
 
         return wrapper
     return decorator
 
 
-
 class FileManager:
     """
-    Клас для роботи з файлом (читання, запис, дописування)
+    Class for working with a file (reading, writing, appending)
     """
 
     @logged(FileNotFound, mode="console")
@@ -85,11 +81,11 @@ class FileManager:
             raise FileNotFound(filepath)
 
         if not os.path.isfile(filepath):
-            raise FileCorrupted(filepath, "Це не файл, а директорія")
+            raise FileCorrupted(filepath, "This is not a file, but a directory")
 
     @logged(FileCorrupted, mode="file")
     def read(self):
-        """Читання файлу"""
+        """Reading a file"""
         try:
             with open(self.filepath, "r", encoding="utf-8") as f:
                 return f.read()
@@ -98,7 +94,7 @@ class FileManager:
 
     @logged(FileCorrupted, mode="file")
     def write(self, text):
-        """Перезапис файлу"""
+        """Overwriting a file"""
         try:
             with open(self.filepath, "w", encoding="utf-8") as f:
                 f.write(text)
@@ -107,7 +103,7 @@ class FileManager:
 
     @logged(FileCorrupted, mode="yaml")
     def append(self, text):
-        """Дописування у файл без видалення старих даних"""
+        """Appending to a file without deleting old data"""
         try:
             with open(self.filepath, "a", encoding="utf-8") as f:
                 f.write(text)
@@ -115,31 +111,30 @@ class FileManager:
             raise FileCorrupted(self.filepath, str(e))
 
 
-
 def main():
     test_file = "example.txt"
     with open(test_file, "w", encoding="utf-8") as f:
-        f.write("Початковий вміст.\n")
+        f.write("Initial content.\n")
 
-    print("=== Демонстрація роботи ===")
+    print("=== Demonstration of work ===")
 
     try:
         fm = FileManager(test_file)
 
-        print("Читання файлу...")
+        print("Reading file...")
         print(fm.read())
 
-        print("Запис...")
-        fm.write("Новий текст.\n")
+        print("Writing...")
+        fm.write("New text.\n")
 
-        print("Дописування...")
-        fm.append("Додано ще один рядок!\n")
+        print("Appending...")
+        fm.append("Added another line!\n")
 
-        print("Оновлений вміст:")
+        print("Updated content:")
         print(fm.read())
 
     except Exception as e:
-        print("Помилка:", e)
+        print("Error:", e)
 
 
 if __name__ == "__main__":
